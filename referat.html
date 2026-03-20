@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тема 10: Работа със сесии и cookies (от страна на сървъра и клиента). Local Storage API</title>
+  <link rel="stylesheet" href="css/site.css" />
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <h1>
+        Тема 10: Работа със сесии и cookies
+        <span>(от страна на сървъра и клиента). Local Storage API</span>
+      </h1>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <nav id="table-of-contents">
+      <h2>Съдържание</h2>
+      <ol>
+        <li><a href="#intro">Въведение</a></li>
+        <li><a href="#http">HTTP и проблемът с безсъстоятелността</a></li>
+        <li><a href="#cookies">Cookies – механизъм и жизнен цикъл</a></li>
+        <li><a href="#sessions">Сесии от страна на сървъра</a></li>
+        <li><a href="#webstorage">Web Storage API</a></li>
+        <li><a href="#comparison">Сравнение</a></li>
+        <li><a href="#security">Съображения за сигурност</a></li>
+        <li><a href="#conclusion">Заключение</a></li>
+        <li><a href="#references">Цитирана литература</a></li>
+      </ol>
+    </nav>
+
+    <main>
+
+      <section id="intro">
+        <h2>1. Въведение</h2>
+        <p>Историята на уеб разработката е белязана от едно фундаментално противоречие: протоколът HTTP, върху който се гради цялата World Wide Web, е проектиран като stateless. Всяка HTTP заявка съществува изолирано - сървърът не помни и не свързва поредицата от заявки, идващи от един и същ потребител. Това е съзнателен архитектурен избор, осигуряващ мащабируемост и простота, но поставящ пред разработчиците предизвикателство: как да се изгради непрекъснато потребителско изживяване върху протокол, лишен от памет?</p>
+        <p>Отговорът на това предизвикателство се е оформил в три основни механизма, всеки с различен обхват и предназначение: HTTP cookies, сесии от страна на сървъра и Web Storage API (localStorage и sessionStorage).</p>
+        <p>Разбирането на тези механизми е от съществено значение за всеки уеб разработчик, тъй като те стоят в основата на автентикацията, персонализацията и управлението на потребителското изживяване в почти всяко модерно уеб приложение - от прости блогове до банкови платформи.</p>
+      </section>
+
+      <section id="http">
+        <h2>2. HTTP и stateless проблемът</h2>
+        <p>HTTP е stateless протокол, тъй като не осигурява вграден механизъм за свързване на серия от индивидуални заявки <sup><a href="#ref-2" class="ref-link">[2]</a></sup>. Когато потребителят зареди началната страница на даден сайт, а след това кликне върху линк вътре в него, сървърът получава две напълно независими заявки и по подразбиране не може да установи, че идват от един и същи човек.</p>
+        <p>Това ограничение е критично при всеки сценарий, изискващ запазване на потребителска идентичност: вход в профил, пазарска количка, запазени предпочитания. За да поддържа такова постоянно състояние, приложението трябва да третира поредицата заявки от един клиент като обща сесия, асоциирана с постоянно потребителско състояние <sup><a href="#ref-2" class="ref-link">[2]</a></sup>.</p>
+        <p>Технически погледнато, на сървъра са нужни два елемента, за да реши проблема: начин да разпознае конкретния клиент при следваща заявка, и начин да съхрани данните, свързани с него. Cookies решават първия проблем чрез автоматично предаване на идентификатор при всяка заявка; сесиите решават втория, като пазят реалните данни на сървъра.</p>
+        <p>HTTP е stateless, защото така позволява на сървъра да обработва заявки напълно независимо, без да се налага споделена памет между тях. Това е предпоставка за хоризонтална мащабируемост - множество сървъри могат да обработват заявки от един потребител без координация. Въвеждането на сесии нарушава тази чистота и затова е необходимо да се подходи внимателно към дизайна на сесийното управление.</p>
+      </section>
+
+      <section id="cookies">
+        <h2>3. Cookies – механизъм и жизнен цикъл</h2>
+        <p>Cookie (известна и като уеб cookie или браузър cookie) е малко парче данни, което сървърът изпраща до браузъра на потребителя. Браузърът може да съхрани cookies, да създаде нови, да модифицира съществуващи и да ги върне обратно на същия сървър при следващи заявки <sup><a href="#ref-1" class="ref-link">[1]</a></sup>. По своята същност cookie е текстова двойка ключ-стойност <code>name=value</code>, обогатена с набор от атрибути, контролиращи нейния живот, обхват и достъпност.</p>
+        <p>Cookies позволяват на уеб приложенията да съхраняват ограничени количества данни и да запомнят информация за състоянието. Типично, сървърът използва съдържанието на HTTP cookies, за да определи дали различни заявки произхождат от един и същи браузър или потребител, и след това издава персонализиран или общ отговор.</p>
+        <p>Основните приложения на cookies са три <sup><a href="#ref-1" class="ref-link">[1]</a></sup>: управление на сесии (артикули в количка например), персонализация (потребителски предпочитания като тема и език на интерфейса) и проследяване (анализ на потребителското поведение за статистически или маркетингови цели). В ранните дни на уеба cookies са използвани и за общи цели на клиентско съхранение, но днес съвременните Storage API-та са препоръчителна алтернатива.</p>
+
+        <h3>3.1. Как сървърът задава cookie – header Set-Cookie</h3>
+        <p>Сървърът задава cookie чрез HTTP header <code>Set-Cookie</code> в отговора си <sup><a href="#ref-4" class="ref-link">[4]</a></sup>. Този header може да съдържа стойността на cookie-то и всичките му управляващи атрибути. Пример за отговор:</p>
+        <pre><code>HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: session_id=abc123; Path=/; HttpOnly; Secure; SameSite=Lax
+Set-Cookie: theme=dark; Path=/; Max-Age=2592000; SameSite=Lax</code></pre>
+        <p>При получаване на такъв отговор браузърът съхранява двете cookies и ги прикачва автоматично към всяка следваща заявка чрез header-а <code>Cookie</code>:</p>
+        <pre><code>GET /dashboard HTTP/1.1
+Host: example.com
+Cookie: session_id=abc123; theme=dark</code></pre>
+        <p>За разлика от Web Storage, cookies се изпращат автоматично от браузъра при всяка заявка към сървъра - без нито един ред JavaScript код. Това важи за всички видове заявки: HTML страници, изображения, CSS файлове, API извиквания. За да зададе няколко cookies наведнъж, сървърът просто включва отделен <code>Set-Cookie</code> хедър за всяко от тях в отговора <sup><a href="#ref-4" class="ref-link">[4]</a></sup>.</p>
+        <p>Важна бележка: JavaScript кодът в браузъра няма достъп до <code>Set-Cookie</code> хедъра в отговорите на сървъра - браузърът го обработва сам. При CORS заявки чрез Fetch API или XMLHttpRequest, браузърът допълнително игнорира <code>Set-Cookie</code> хедърите, освен ако заявката е изпратена с включени идентификационни данни (credentials) <sup><a href="#ref-4" class="ref-link">[4]</a></sup>.</p>
+
+        <h3>3.2. Клиентска манипулация на cookies чрез document.cookie</h3>
+        <p>От страна на клиента, JavaScript предоставя достъп до cookies чрез свойството <code>document.cookie</code> <sup><a href="#ref-6" class="ref-link">[6]</a></sup>. Четенето връща всички достъпни cookies за текущия документ като един низ от вида <code>name1=val1; name2=val2</code>. Тъй като това е неудобен формат, на практика се налага ръчен parsing:</p>
+        <pre><code>// Четене на конкретна стойност
+function getCookie(name) {
+  const match = document.cookie.match(
+    new RegExp('(?:^|; )' + name + '=([^;]*)')
+  );
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+// Задаване на cookie с изтичане след 7 дни
+function setCookie(name, value, days) {
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  document.cookie = `${name}=${encodeURIComponent(value)}`
+    + `; expires=${expires}; path=/; SameSite=Lax`;
+}
+
+// Изтриване чрез задаване на минала дата
+function deleteCookie(name) {
+  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+}</code></pre>
+        <p>За разлика от обикновен JavaScript обект, присвояването на <code>document.cookie</code> не изтрива останалите cookies - само добавя ново или обновява съществуващо <sup><a href="#ref-6" class="ref-link">[6]</a></sup>. Тоест <code>document.cookie = 'theme=dark'</code> не премахва <code>session_id</code> или което и да е друго cookie. Всяко cookie се управлява индивидуално.</p>
+
+        <h3>3.3. Атрибути на cookies</h3>
+        <p>Поведението на едно cookie се управлява изцяло от зададените атрибути. Те определят кога изтича cookie-то, до кои части на сайта е достъпно, дали може да се чете от JavaScript и дали се изпраща при cross-site requests.</p>
+
+        <h4>Expires и Max-Age</h4>
+        <p>Тези два атрибута контролират живота на cookie-то. Ако нито <code>Expires</code>, нито <code>Max-Age</code> е указан, cookie-то е сесийно - браузърът го изтрива, когато потребителят го затвори <sup><a href="#ref-4" class="ref-link">[4]</a></sup>. Permanent cookies имат конкретна дата <code>Expires</code> или брой секунди до изтичане <code>Max-Age</code>. При конфликт между двата атрибута, <code>Max-Age</code> има предимство. Важно е да се добави, че <code>Expires</code> се задава от сървъра спрямо неговия вътрешен часовник, който може да се различава от часовника на клиентския браузър <sup><a href="#ref-4" class="ref-link">[4]</a></sup>.</p>
+
+        <h4>HttpOnly</h4>
+        <p>Cookie с атрибут <code>HttpOnly</code> не може да бъде достъпено чрез JavaScript - например чрез <code>document.cookie</code> или Cookie Store API. Достъпно е само когато достигне сървъра <sup><a href="#ref-1" class="ref-link">[1]</a></sup>. Cookies, поддържащи потребителски сесии, задължително трябва да имат този атрибут, тъй като в противен случай биха могли да бъдат откраднати чрез XSS атака.</p>
+
+        <h4>Secure</h4>
+        <p>Cookie с атрибут <code>Secure</code> се изпраща към сървъра единствено при заявки по криптиран HTTPS протокол - никога по нешифрован HTTP (с изключение на localhost) <sup><a href="#ref-1" class="ref-link">[1]</a></sup>. Важна бележка: <code>Secure</code> не предпазва четенето от страна на клиентски JavaScript ако <code>HttpOnly</code> не е зададен. HTTP сайтовете не могат да задават cookies с атрибута <code>Secure</code>.</p>
+
+        <h4>SameSite</h4>
+        <p>Атрибутът <code>SameSite</code> контролира дали cookie-то се изпраща при cross-site заявки, осигурявайки защита от CSRF атаки <sup><a href="#ref-4" class="ref-link">[4]</a></sup>. Трите възможни стойности са: <code>Strict</code> - изпраща се само при same-site заявки; <code>Lax</code> - изпраща се при same-site заявки и при навигационни GET заявки от друг сайт (по подразбиране в повечето браузъри); <code>None</code> - изпраща се при всякакви заявки, но изисква задължително <code>Secure</code>.</p>
+
+        <h4>Domain и Path</h4>
+        <p>Атрибутът <code>Domain</code> указва кои хостове могат да получат cookie-то. Ако е зададен, включва автоматично и всички поддомейни, а иначе стойността по подразбиране е хостът на текущия URL без поддомейни <sup><a href="#ref-4" class="ref-link">[4]</a></sup>. Атрибутът <code>Path</code> ограничава изпращането само до URL адреси, чийто път съвпада с дадения. Например <code>Path=/admin</code> означава, че cookie-то ще се изпраща само при заявки към <code>/admin</code>, <code>/admin/users</code> и т.н.</p>
+
+        <h3>3.4. Cookie prefixes</h3>
+        <p>За да се наложат допълнителни ограничения върху атрибутите на cookies в поддържащи браузъри, може да се използват специални наименования (prefixes). Всички cookie prefixes започват с двойно долно тире <code>__</code> и завършват с тире <code>-</code> <sup><a href="#ref-4" class="ref-link">[4]</a></sup>. Двата основни са:</p>
+        <ul>
+          <li><code>__Secure-</code>: cookie-то трябва да е зададено с атрибута <code>Secure</code> от защитена страница (HTTPS).</li>
+          <li><code>__Host-</code>: включва всички изисквания на <code>__Secure-</code>, плюс задължителен <code>Path=/</code> и липса на атрибут <code>Domain</code>. Ограничава cookie-то строго до текущия хост, без поддомейни.</li>
+        </ul>
+        <pre><code>// Приети - от HTTPS origin
+Set-Cookie: __Secure-ID=123; Secure; Domain=example.com
+Set-Cookie: __Host-ID=123; Secure; Path=/
+
+// Отхвърлени от браузъра
+Set-Cookie: __Secure-id=1                      // липсва Secure
+Set-Cookie: __Host-id=1; Secure                // липсва Path=/
+Set-Cookie: __Host-id=1; Secure; Path=/; Domain=example.com  // има Domain</code></pre>
+      </section>
+
+      <section id="diagram-cookies">
+        <h2>Диаграма 1. Как cookies се изпращат към сървъра</h2>
+        <p>Следната sequence диаграма илюстрира пълния цикъл на комуникация между браузър и сървър при работа с cookies - от първоначалната заявка до автоматичното им изпращане при следващи заявки <sup><a href="#ref-1" class="ref-link">[1]</a></sup><sup><a href="#ref-4" class="ref-link">[4]</a></sup>.</p>
+
+        <div class="diagram-container" id="cookie-sequence-diagram">
+            <div class="diagram-controls">
+              <button class="diagram-btn active" data-step="0">① Първа заявка</button>
+              <button class="diagram-btn" data-step="1">② Set-Cookie</button>
+              <button class="diagram-btn" data-step="2">③ Следваща заявка</button>
+              <button class="diagram-btn" data-step="3">④ Отговор</button>
+              <button class="diagram-btn diagram-btn-play" id="play-cookie-seq">▶ Анимирай</button>
+            </div>
+
+            <div class="sequence-diagram">
+              <div class="seq-actors">
+                <div class="seq-actor">
+                  <div class="actor-box">🌐 Браузър</div>
+                  <div class="actor-line"></div>
+                </div>
+                <div class="seq-spacer"></div>
+                <div class="seq-actor">
+                  <div class="actor-box">🖥️ Сървър</div>
+                  <div class="actor-line"></div>
+              </div>
+            </div>
+
+            <div class="seq-messages">
+              <div class="seq-message seq-right" data-step="0">
+                <div class="seq-arrow-right"></div>
+                <div class="seq-label">
+                  <span class="seq-num">1</span>
+                  <code>GET /login HTTP/1.1</code>
+                  <small>Първа заявка - без cookies</small>
+                </div>
+              </div>
+
+              <div class="seq-message seq-left" data-step="1">
+                <div class="seq-arrow-left"></div>
+                <div class="seq-label">
+                  <span class="seq-num">2</span>
+                  <code>Set-Cookie: session_id=abc123; HttpOnly; Secure</code>
+                  <small>Сървърът задава cookie в отговора</small>
+                </div>
+              </div>
+
+              <div class="seq-message seq-right" data-step="2">
+                <div class="seq-arrow-right"></div>
+                <div class="seq-label">
+                  <span class="seq-num">3</span>
+                  <code>GET /dashboard Cookie: session_id=abc123</code>
+                  <small>Браузърът прикачва cookie автоматично</small>
+                </div>
+              </div>
+
+              <div class="seq-message seq-left" data-step="3">
+                <div class="seq-arrow-left"></div>
+                <div class="seq-label">
+                  <span class="seq-num">4</span>
+                  <code>HTTP/1.1 200 OK</code>
+                  <small>Сървърът разпознава потребителя по session_id</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="diagram-caption">Фигура 1. Sequence диаграма - изпращане на cookies между браузър и сървър</p>
+        </div>
+      </section>
+
+      <section id="sessions">
+        <h2>4. Сесии от страна на сървъра</h2>
+        <p>Докато cookie-то живее в браузъра, сесията е абстракция от страна на сървъра. Идентификаторът на сесия (session ID) е произволен, криптографски непредсказуем низ без никаква вградена информация за потребителя - съхранява се в cookie-то и се изпраща при всяка заявка <sup><a href="#ref-2" class="ref-link">[2]</a></sup>. Сървърът го получава, търси съответния запис в хранилището и така асоциира заявката с правилния потребител.</p>
+        <p>Ключово изискване за session ID е да е безсмислен извън сървъра: не трябва да съдържа информация за потребителя или акаунта му, нито да е предсказуем <sup><a href="#ref-2" class="ref-link">[2]</a></sup>. Препоръчително е session ID да се генерира от доверена библиотека или уеб фреймуърк, а не ръчно.</p>
+
+        <h3>4.1. Работен цикъл на сесията</h3>
+        <p>Типичният жизнен цикъл на сесия преминава през следните стъпки:</p>
+        <ol>
+          <li>Потребителят изпраща идентификационни данни (например чрез форма за вход).</li>
+          <li>Сървърът верифицира данните, генерира уникален session ID и го съхранява заедно с потребителския контекст в хранилище.</li>
+          <li>Session ID се изпраща до браузъра като HttpOnly cookie чрез Set-Cookie header.</li>
+          <li>При всяка следваща заявка браузърът автоматично прикачва cookie-то; сървърът проверява ID, зарежда сесийните данни и обработва заявката.</li>
+          <li>При изход (logout) сървърът деактивира сесията - изтрива я от хранилището и нарежда на браузъра да изтрие cookie-то чрез задаване на минала дата на изтичане.</li>
+        </ol>
+        <p>MDN (Mozilla Developer Network) препоръчва сайтовете да регенерират и презадават сесийното cookie при всяко автентициране на потребителя, дори когато такова вече съществува <sup><a href="#ref-3" class="ref-link">[3]</a></sup>. Целта е защита срещу session fixation атака, при която трета страна подготвя session ID предварително и примамва жертвата да го използва, след което получава достъп до вече автентицираната сесия.</p>
+
+        <h3>4.2. Централизиран и децентрализиран модел</h3>
+        <p>При централизирания модел сесийните данни се съхраняват изцяло на сървъра - в паметта, в Redis или в база данни. Session ID в cookie-то е само ключ, с който се извлича информацията. Предимството е пълен контрол: деактивирането на сесия е мигновено. Недостатъкът е, че при мащабиране с множество сървъри е необходимо централизирано споделено хранилище - всеки сървър трябва да може да прочете сесийните данни, независимо кой е обработил предишната заявка.</p>
+        <p>При децентрализирания модел сесийните данни се кодират директно в токен (най-често JWT - JSON Web Token) и се подписват криптографски. Сървърът не съхранява нищо - при всяка заявка просто верифицира подписа и декодира данните от самия токен. Предимството е хоризонтална мащабируемост без споделено хранилище. Недостатъкът е, че деактивирането на конкретен токен преди изтичане изисква допълнителна инфраструктура (blacklist) <sup><a href="#ref-2" class="ref-link">[2]</a></sup>. Токените са по-обемисти от session ID и cookies имат ограничение от около 4 KB.</p>
+        <p>Изборът между двата модела зависи от архитектурните изисквания на приложението. При приложения с единичен сървър централизираният модел е по-прост и по-сигурен. При микросервизна архитектура децентрализираният модел може да е по-подходящ, но въвежда допълнителна сложност по отношение на сигурността.</p>
+
+        <h3>4.3. Видове сесиен timeout</h3>
+        <p>Правилното управление на времето на живот на сесията е критичен елемент от сигурността. OWASP описва три различни вида сесиен timeout <sup><a href="#ref-2" class="ref-link">[2]</a></sup>:</p>
+        <ul>
+          <li>Idle timeout - изтича след период на неактивност, дефиниран като период без HTTP заявки от клиента. Защитава от оставени отворени сесии на споделени компютри.</li>
+          <li>Absolute timeout - изтича след фиксиран период, независимо от активността. Гарантира, че дори постоянно активни сесии се обновяват периодично.</li>
+          <li>Renewal timeout - по-кратък от absolute timeout. Когато изтече, сървърът автоматично регенерира session ID и го издава наново, без да прекъсва потребителя. Намалява прозореца за атака при евентуална кражба на токен.</li>
+        </ul>
+        <p>На практика повечето приложения имплементират комбинация от idle и absolute timeout. Финансови приложения обикновено имат агресивни стойности (idle 5–15 минути), докато социални мрежи могат да имат сесии, траещи месеци, с renewal timeout за регенерация.</p>
+      </section>
+
+      <section id="diagram-session">
+        <h2>Диаграма 2. Жизнен цикъл на сесията</h2>
+        <p>Activity диаграмата по-долу показва всички стъпки в жизнения цикъл на една сървърна сесия - от момента на автентикация до изтичане или явен logout <sup><a href="#ref-2" class="ref-link">[2]</a></sup>.</p>
+
+        <div class="diagram-container" id="session-activity-diagram">
+          <div class="activity-diagram">
+
+            <div class="activity-node activity-start">⬤ Старт</div>
+            <div class="activity-arrow">↓</div>
+
+            <div class="activity-node activity-action" data-tip="Потребителят въвежда email и парола">
+              Потребителят изпраща credentials
+            </div>
+            <div class="activity-arrow">↓</div>
+
+            <div class="activity-node activity-decision" data-tip="Сървърът проверява в базата данни">
+              Валидни ли са данните?
+            </div>
+            <div class="activity-arrow">↓</div>
+
+            <div class="activity-branches">
+
+              <div class="activity-branch">
+                <div class="activity-branch-label activity-no">Не</div>
+                <div class="activity-arrow">↓</div>
+                <div class="activity-node activity-error">Грешка при вход</div>
+                <div class="activity-arrow activity-arrow-back">Обратно</div>
+              </div>
+
+              <div class="activity-branch">
+                <div class="activity-branch-label activity-yes">Да</div>
+                <div class="activity-arrow">↓</div>
+                <div class="activity-node activity-action" data-tip="Генерира се непредсказуем уникален низ">
+                  Генериране на session ID
+                </div>
+                <div class="activity-arrow">↓</div>
+                <div class="activity-node activity-action" data-tip="Съхранява се в памет, Redis или БД">
+                  Съхранение в session store
+                </div>
+                <div class="activity-arrow">↓</div>
+                <div class="activity-node activity-action" data-tip="HttpOnly + Secure + SameSite=Lax">
+                  Set-Cookie към браузъра
+                </div>
+                <div class="activity-arrow">↓</div>
+                <div class="activity-node activity-decision" data-tip="Проверява се при всяка заявка">
+                  Сесията активна ли е?
+                </div>
+                <div class="activity-arrow">↓</div>
+
+                <div class="activity-branches">
+                  <div class="activity-branch">
+                    <div class="activity-branch-label activity-no">Timeout</div>
+                    <div class="activity-arrow">↓</div>
+                    <div class="activity-node activity-error">Сесията изтече</div>
+                  </div>
+                  <div class="activity-branch">
+                    <div class="activity-branch-label activity-yes">Активна</div>
+                    <div class="activity-arrow">↓</div>
+                    <div class="activity-node activity-action">Обработка на заявки</div>
+                    <div class="activity-arrow">↓</div>
+                    <div class="activity-node activity-decision">Logout?</div>
+                    <div class="activity-arrow">↓</div>
+                    <div class="activity-node activity-action" data-tip="Изтриване от session store + изтриване на cookie">
+                      Инвалидиране на сесията
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="activity-arrow">↓</div>
+            <div class="activity-node activity-end">⬤ Край</div>
+
+          </div>
+          <p class="diagram-caption">Фигура 2. Activity диаграма - жизнен цикъл на сесия от страна на сървъра</p>
+        </div>
+      </section>
+
+      <section id="webstorage">
+        <h2>5. Web Storage API – localStorage и sessionStorage</h2>
+        <p>Web Storage API, стандартизиран от WHATWG, въвежда два механизма за съхранение на двойки ключ-стойност в браузъра, проектирани специално за клиентско съхранение <sup><a href="#ref-7" class="ref-link">[7]</a></sup>. За разлика от cookies, данните в Web Storage никога не се изпращат автоматично към сървъра и нямат вградени концепции за изтичане, домейн обхват или HTTP атрибути. Те са чисто клиентска технология.</p>
+        <p>Спецификацията описва двата механизма като подобни на HTTP сесийни бисквитки, но с разлика в обхвата и живота им <sup><a href="#ref-12" class="ref-link">[12]</a></sup>. Двата механизма са: sessionStorage - разделен по origin и таб, и localStorage - разделен само по origin. И двата имплементират един и същи <code>Storage</code> интерфейс и се управляват напълно независимо един от друг.</p>
+
+        <h3>5.1. localStorage</h3>
+        <p>localStorage е достъпен чрез <code>window.localStorage</code>. Данните в него нямат дата на изтичане и се запазват дори след затварянето и повторното отваряне на браузъра <sup><a href="#ref-13" class="ref-link">[13]</a></sup>. Съхраняването е разделено по origin (схема + хост + порт) - всички табове и прозорци от един и същи origin споделят едно и също хранилище <sup><a href="#ref-10" class="ref-link">[10]</a></sup>.</p>
+        <p>Типична употреба е съхранение на потребителски предпочитания, теми, езикови настройки или кеширане на данни, които не са чувствителни от гледна точка на сигурността:</p>
+        <pre><code>// Запис
+localStorage.setItem("theme", "dark");
+localStorage.setItem("lang", "bg");
+localStorage.setItem("fontSize", "16");
+
+// Четене
+const theme = localStorage.getItem("theme"); // "dark"
+const missing = localStorage.getItem("xyz"); // null
+
+// Изтриване на конкретен запис
+localStorage.removeItem("theme");
+
+// Пълно изчистване
+localStorage.clear();
+
+// Итерация по всички записи
+for (let i = 0; i &lt; localStorage.length; i++) {
+  const key = localStorage.key(i);
+  console.log(key, localStorage.getItem(key));
+}</code></pre>
+        <p>Web Storage съхранява само текстови стойности, затова при запис на обект се налага конвертиране към JSON:</p>
+        <pre><code>const prefs = { theme: "dark", lang: "bg", notifications: true };
+localStorage.setItem("prefs", JSON.stringify(prefs));
+const loaded = JSON.parse(localStorage.getItem("prefs"));</code></pre>
+
+        <h3>5.2. sessionStorage</h3>
+        <p>sessionStorage е обвързан едновременно с origin и с конкретния таб. Данните се пазят докато табът е отворен и се изтриват автоматично при затварянето му <sup><a href="#ref-14" class="ref-link">[14]</a></sup>. Презареждането на страницата не изтрива данните. Важно: отварянето на същия URL в нов таб създава напълно отделно и независимо sessionStorage, дори ако origin-ът е идентичен.</p>
+        <p>Ако страницата има opener (например отворена чрез <code>window.open()</code>), sessionStorage на новата страница се инициализира като копие на opener-а, но след това двете стават напълно независими <sup><a href="#ref-14" class="ref-link">[14]</a></sup>.</p>
+        <p>Типична употреба е запазване на данни от незавършена форма, временно запомняне на филтри или резултати от търсене:</p>
+        <pre><code>// Автозапис на draft при промяна
+document.getElementById("draft").addEventListener("input", e => {
+  sessionStorage.setItem("formDraft", e.target.value);
+});
+
+// Възстановяване при презареждане
+const saved = sessionStorage.getItem("formDraft");
+if (saved) document.getElementById("draft").value = saved;</code></pre>
+
+        <h3>5.3. Storage интерфейсът и неговите методи</h3>
+        <p>И localStorage, и sessionStorage имплементират интерфейса <code>Storage</code>, дефиниран от MDN <sup><a href="#ref-9" class="ref-link">[9]</a></sup>. Интерфейсът предоставя следните методи и свойства:</p>
+        <ul>
+          <li><code>setItem(key, value)</code> - добавя или обновява запис. Ако стойността не е низ, се прилага автоматично <code>toString()</code> конвертиране.</li>
+          <li><code>getItem(key)</code> - връща стойността за даден ключ, или <code>null</code> ако ключът не съществува.</li>
+          <li><code>removeItem(key)</code> - изтрива записа за даден ключ. Не хвърля грешка ако ключът не съществува.</li>
+          <li><code>clear()</code> - изтрива всички записи в хранилището.</li>
+          <li><code>key(n)</code> - връща n-тия ключ (индексиране от 0), или <code>null</code> при излизане извън граница.</li>
+          <li><code>length</code> - свойство (не метод), връщащо броя на записите.</li>
+        </ul>
+        <p>Препоръчва се използване на горните API методи вместо директно присвояване като свойство на обект <code>storage["key"] = "val"</code>, за да се избегнат потенциални конфликти с вградени свойства на <code>Storage</code> обекта <sup><a href="#ref-11" class="ref-link">[11]</a></sup>.</p>
+
+        <h3>5.4. StorageEvent – синхронизация между табове</h3>
+        <p>Web Storage API разполага с механизъм за синхронизация между табове - събитието <code>StorageEvent</code>. То се генерира на <code>window</code> обекта на документа при промяна в хранилището <sup><a href="#ref-10" class="ref-link">[10]</a></sup>. Важна особеност: събитието се получава само в другите табове от същия origin, не в таба предизвикал промяната.</p>
+        <pre><code>window.addEventListener("storage", (event) => {
+  console.log("Ключ:", event.key);
+  console.log("Стара стойност:", event.oldValue);
+  console.log("Нова стойност:", event.newValue);
+  console.log("URL на документа:", event.url);
+  console.log("Storage обект:", event.storageArea);
+});</code></pre>
+        <p>Това е полезно при приложения, изискващи синхронизация между паралелно отворени табове.</p>
+
+        <h3>5.5. Ограничения и поведение в private режим</h3>
+        <p>Капацитетът на Web Storage е до 5 MB за localStorage и 5 MB за sessionStorage на origin <sup><a href="#ref-13" class="ref-link">[13]</a></sup>, общо не повече от 10 MB. При надхвърляне на лимита браузърът хвърля изключение <code>QuotaExceededError</code>. Затова е добра практика да се обвие в <code>try...catch</code> блок:</p>
+        <pre><code>try {
+  localStorage.setItem("bigData", largeString);
+} catch (e) {
+  if (e.name === "QuotaExceededError") {
+    console.warn("Storage quota exceeded");
+    // handle gracefully
+  }
+}</code></pre>
+        <p>Поведението в private/инкогнито режим варира между браузърите. Повечето браузъри предоставят Storage API-та, изглеждащи напълно функционални, но изтриват всички съхранени данни след затваряне на частния прозорец <sup><a href="#ref-15" class="ref-link">[15]</a></sup>.</p>
+        <p>Освен това достъпът до Web Storage от вградени iframes на трети страни се отказва, ако потребителят е забранил бисквитките от тях <sup><a href="#ref-7" class="ref-link">[7]</a></sup>. Тъй като двете API-та са синхронни по природа, тежки операции върху голям обем данни могат да блокират изпълнението на JavaScript и да влошат производителността на страницата.</p>
+      </section>
+
+      <section id="comparison">
+        <h2>6. Сравнение: Cookies, sessionStorage и localStorage</h2>
+        <p>Таблица 1 обобщава ключовите разлики между трите механизма за съхранение на клиентски данни.</p>
+        <figure>
+          <table>
+            <thead>
+              <tr>
+                <th>Характеристика</th>
+                <th>Cookie</th>
+                <th>sessionStorage</th>
+                <th>localStorage</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Съхранение</td><td>Клиент (браузър)</td><td>Клиент (браузър)</td><td>Клиент (браузър)</td></tr>
+              <tr><td>Изпраща се към сървъра</td><td>Да (автоматично)</td><td>Не</td><td>Не</td></tr>
+              <tr><td>Капацитет</td><td>~4 KB</td><td>~5 MB</td><td>~5 MB</td></tr>
+              <tr><td>Живот</td><td>Expires / Max-Age</td><td>До затваряне на таба</td><td>Без изтичане</td></tr>
+              <tr><td>Достъп от JS</td><td>document.cookie *</td><td>sessionStorage API</td><td>localStorage API</td></tr>
+              <tr><td>HttpOnly защита</td><td>Да (само сървъра)</td><td>Не</td><td>Не</td></tr>
+              <tr><td>Обхват</td><td>Domain + Path</td><td>Origin + Tab</td><td>Origin</td></tr>
+              <tr><td>Синхронност</td><td>Асинхронна (мрежа)</td><td>Синхронна</td><td>Синхронна</td></tr>
+              <tr><td>Основна употреба</td><td>Сесии, автентикация</td><td>Временни форми, wizard</td><td>Предпочитания, кеш</td></tr>
+            </tbody>
+          </table>
+          <figcaption>Таблица 1. Сравнение между Cookie, sessionStorage и localStorage <sup><a href="#ref-1" class="ref-link">[1]</a></sup><sup><a href="#ref-2" class="ref-link">[2]</a></sup><sup><a href="#ref-10" class="ref-link">[10]</a></sup><sup><a href="#ref-13" class="ref-link">[13]</a></sup><sup><a href="#ref-14" class="ref-link">[14]</a></sup><br>* Cookie с атрибут HttpOnly не е достъпно чрез JS.</figcaption>
+          </figure>
+      </section>
+
+      <section id="security">
+        <h2>7. Съображения за сигурност</h2>
+        <p>Изборът на механизъм за съхранение на данни, и особено на сесийни идентификатори, има директно влияние върху сигурността на приложението. Неправилното боравене с cookies и Web Storage е сред най-честите причини за компрометиране на уеб приложения. Двете основни категории атаки са XSS и CSRF.</p>
+
+        <h3>7.1. XSS и кражба на cookie</h3>
+        <p>Cross-Site Scripting (XSS) е атака, при която нападателят успява да вкара злонамерен JavaScript код в уеб страница, видяна от потребителя. Ако session ID се съхранява в обикновено cookie или в localStorage, злонамереният код може да го прочете и изпрати към контролиран от атакуващия сървър, след което атакуващият може да се представи за потребителя <sup><a href="#ref-9" class="ref-link">[9]</a></sup>.</p>
+        <p>Атрибутът <code>HttpOnly</code> неутрализира директното четене на cookie стойността чрез JavaScript <sup><a href="#ref-2" class="ref-link">[2]</a></sup>. Важно е обаче да се разбере, че <code>HttpOnly</code> не е пълна защита срещу XSS: злонамереният код все още може да изпраща HTTP заявки към целевия сървър от браузъра на потребителя, включвайки автоматично сесийния cookie.</p>
+        <p>localStorage и sessionStorage са изцяло уязвими към XSS: всеки JavaScript код, изпълнен в контекста на страницата, може да чете всичко в тях. Именно затова сесийни идентификатори не трябва да се съхраняват в Web Storage - препоръката на MDN е да се използват HttpOnly cookies за тази цел <sup><a href="#ref-2" class="ref-link">[2]</a></sup>.</p>
+
+        <h3>7.2. CSRF и атрибутът SameSite</h3>
+        <p>Cross-Site Request Forgery (CSRF) е атака, при която злонамерен сайт (A) кара браузъра на жертвата да изпрати заявка към легитимен сайт (B), в който потребителят е влязъл. Тъй като браузърът автоматично прикачва cookies за сайт B, сървърът вижда легитимна автентицирана заявка. Класически пример е скрита форма в сайт A, чиято POST заявка се изпраща автоматично към B при зареждане на страницата.</p>
+        <p>Атрибутът <code>SameSite</code> е основният съвременен инструмент срещу CSRF: при стойност <code>Strict</code> или <code>Lax</code> cookie-то не се изпраща при cross-site заявки, инициирани от злонамерен сайт <sup><a href="#ref-4" class="ref-link">[4]</a></sup>. Допълнителна и проверена защита осигурява CSRF токен - случайна стойност вградена в HTML формата, която сървърът верифицира при получаване на заявката. Тъй като злонамереният сайт не може да прочете HTML-а на легитимния сайт (Same-Origin Policy), той не може да знае стойността на CSRF токена.</p>
+        <p>Web Storage не е уязвим към CSRF по дефиниция, тъй като данните в него не се изпращат автоматично. Ако обаче приложение съхранява Bearer токен в localStorage и го изпраща ръчно в Authorization header, той е защитен от CSRF, но уязвим към XSS.</p>
+
+        <h3>7.3. Препоръки</h3>
+        <p>Обобщение на препоръчителните практики при работа с cookies и Web Storage:</p>
+        <ul>
+          <li>Сесийни cookies: задължително <code>HttpOnly</code> + <code>Secure</code> + <code>SameSite=Lax</code> (минимум). За максимална защита използвайте <code>__Host-</code> prefix.</li>
+          <li>Никога не съхранявайте сесийни идентификатори или автентикационни токени в localStorage или sessionStorage.</li>
+          <li>Регенерирайте session ID при всяко автентициране, за да предотвратите session fixation.</li>
+          <li>Прилагайте Content Security Policy (CSP) за ограничаване на XSS вектори - това намалява риска независимо от избрания механизъм за съхранение.</li>
+          <li>Обвивайте Web Storage операции в <code>try...catch</code> блокове за обработка на <code>QuotaExceededError</code>.</li>
+          <li>Не съхранявайте чувствителни данни (лични данни, токени) в localStorage - те нямат аналог на HttpOnly и са достъпни за всеки JS код на страницата.</li>
+          <li>Прилагайте тайм-аут политики за сесиите - idle и absolute timeout минимизират щетите при евентуално отвличане на сесия.</li>
+        </ul>
+      </section>
+
+      <section id="conclusion">
+        <h2>8. Заключение</h2>
+        <p>Cookies, сесиите от страна на сървъра и Web Storage API не са конкурентни технологии - те са допълващи се слоеве от архитектурата на съвременната уеб сигурност и управление на потребителско състояние. Разбирането на техните разлики, ограничения и взаимодействия е фундаментална компетентност за всеки уеб разработчик.</p>
+        <p>Cookies предоставят единствения стандартен механизъм за автоматично предаване на данни между клиента и сървъра при всяка заявка, и при правилна конфигурация <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code>, cookie prefixes са подходящи за съхранение на сесийни идентификатори. Богатият набор от атрибути позволява прецизен контрол над живота, обхвата и достъпността им.</p>
+        <p>Сесиите от страна на сървъра надграждат cookies като съхраняват реалния контекст на потребителя в защитено сървърно хранилище. Браузърът познава само непредсказуем идентификатор. Изборът между централизиран и децентрализиран (JWT) модел зависи от архитектурните изисквания, но и двата имат своите компромиси.</p>
+        <p>localStorage и sessionStorage са оптимизирани за чисто клиентски данни: предпочитания, временно съдържание на форми, кешове. Тяхното предимство е по-голям капацитет (5 MB срещу 4 KB) и липса на автоматично изпращане към сървъра. Техният минус е пълна уязвимост към XSS атаки, синхронна природа, която може да забави изпълнението на страницата при работа с голям обем данни, и липса на защита аналогична на HttpOnly.</p>
+        <p>Сигурността на всяко уеб приложение в тази сфера се гради на комбинация от правилна конфигурация на cookies, подходящ избор на хранилище за всеки вид данни, и допълнителни защитни мерки.</p>
+      </section>
+
+      <section id="references">
+        <h2>Цитирана литература</h2>
+        <ol class="references">
+          <li id="ref-1">MDN Web Docs, "Using HTTP cookies", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies" target="_blank">https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies</a>]</li>
+          <li id="ref-2">MDN Web Docs, "Session management - Security", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/Security/Authentication/Session_management" target="_blank">https://developer.mozilla.org/en-US/docs/Web/Security/Authentication/Session_management</a>]</li>
+          <li id="ref-3">MDN/GitHub content, "cookies/index.md - mdn/content", [<a href="https://github.com/mdn/content/blob/main/files/en-us/web/http/guides/cookies/index.md" target="_blank">https://github.com/mdn/content/blob/main/files/en-us/web/http/guides/cookies/index.md</a>]</li>
+          <li id="ref-4">MDN Web Docs, "Set-Cookie header - HTTP", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie" target="_blank">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie</a>]</li>
+          <li id="ref-5">MDN Web Docs, "Cookie header - HTTP", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cookie" target="_blank">https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cookie</a>]</li>
+          <li id="ref-6">MDN Web Docs, "Document: cookie property - Web APIs", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie</a>]</li>
+          <li id="ref-7">MDN Web Docs, "Web Storage API", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API</a>]</li>
+          <li id="ref-8">MDN Web Docs, "Using the Web Storage API", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API/Using_the_Web_Storage_API" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API/Using_the_Web_Storage_API</a>]</li>
+          <li id="ref-9">MDN Web Docs, "Storage interface - Web APIs", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Storage</a>]</li>
+          <li id="ref-10">MDN Web Docs, "Window: localStorage property", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage</a>]</li>
+          <li id="ref-11">MDN Web Docs, "Window: sessionStorage property", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage</a>]</li>
+          <li id="ref-12">WHATWG, "Web Storage - HTML Living Standard, Section 12", [<a href="https://html.spec.whatwg.org/multipage/webstorage.html" target="_blank">https://html.spec.whatwg.org/multipage/webstorage.html</a>]</li>
+          <li id="ref-13">MDN Web Docs, "Storage quotas and eviction criteria", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria" target="_blank">https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria</a>]</li>
+          <li id="ref-14">MDN Web Docs, "Client-side storage - Learn web development", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Client-side_APIs/Client-side_storage" target="_blank">https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Client-side_APIs/Client-side_storage</a>]</li>
+          <li id="ref-15">MDN Web Docs, "Secure cookie configuration", Mozilla Contributors, [<a href="https://developer.mozilla.org/en-US/docs/Web/Security/Practical_implementation_guides/Cookies" target="_blank">https://developer.mozilla.org/en-US/docs/Web/Security/Practical_implementation_guides/Cookies</a>]</li>
+        </ol>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>
+    <p>Тема 10: Работа със сесии и cookies (от страна на сървъра и клиента). Local Storage API</p>
+  </footer>
+
+  <script src="javascript/main.js"></script>
+</body>
+</html>
